@@ -104,6 +104,13 @@ dsstore=${outdir}/.DS_Store
 #check differences
 
 set -x
-diff -x '.*' -br "$refdir" "$outdir" -I ConversionSoftwareVersion -I BidsGuess
+diff -x '.*' -x '*.nii' -br "$refdir" "$outdir" -I ConversionSoftwareVersion -I BidsGuess
 set +x
+# NIfTI-MRS ecode 44 embeds "ConversionMethod":"dcm2niix v1.0.YYYYMMDD": mask it, compare every other byte.
+mask() { perl -pe 's/dcm2niix v1\.0\.\d{8}/dcm2niix vX.X.XXXXXXXX/g' "$1"; }
+for f in "$refdir"/*.nii "$outdir"/*.nii; do
+    b=$(basename "$f")
+    [[ -f "$refdir/$b" && -f "$outdir/$b" ]] || { echo "Only in one of Ref/Out: $b"; exit 1; }
+    cmp -s <(mask "$refdir/$b") <(mask "$outdir/$b") || { echo "NIfTI differs: $b"; exit 1; }
+done
 
